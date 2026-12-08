@@ -1,0 +1,172 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unpackerr
+  namespace: mediastack
+  labels:
+    app.kubernetes.io/name: unpackerr
+    app.kubernetes.io/part-of: mediastack
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unpackerr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: unpackerr
+        app.kubernetes.io/part-of: mediastack
+    spec:
+      priorityClassName: mediastack-standard
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      containers:
+      - name: unpackerr
+        image: golift/unpackerr:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 5656
+        env:
+        - name: UMASK
+          value: '0002'
+        - name: TZ
+          value: Europe/Zurich
+        - name: UN_WEBSERVER_METRICS
+          value: 'true'
+        - name: UN_WEBSERVER_LISTEN_ADDR
+          value: 0.0.0.0:5656
+        - name: UN_INTERVAL
+          value: 2m
+        - name: UN_START_DELAY
+          value: 1m
+        - name: UN_RETRY_DELAY
+          value: 5m
+        - name: UN_MAX_RETRIES
+          value: '3'
+        - name: UN_PARALLEL
+          value: '1'
+        - name: UN_FILE_MODE
+          value: '0644'
+        - name: UN_DIR_MODE
+          value: '2755'
+        - name: UN_SONARR_0_URL
+          value: http://sonarr:8989
+        - name: UN_SONARR_0_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: SONARR_API_TOKEN
+              optional: true
+        - name: UN_SONARR_0_PATHS_0
+          value: /data/torrents/anime
+        - name: UN_SONARR_0_PATHS_1
+          value: /data/torrents/tv
+        - name: UN_SONARR_0_PROTOCOLS
+          value: torrent
+        - name: UN_SONARR_0_TIMEOUT
+          value: 10s
+        - name: UN_SONARR_0_DELETE_DELAY
+          value: 5m
+        - name: UN_SONARR_0_DELETE_ORIG
+          value: 'false'
+        - name: UN_RADARR_0_URL
+          value: http://radarr:7878
+        - name: UN_RADARR_0_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: RADARR_API_TOKEN
+              optional: true
+        - name: UN_RADARR_0_PATHS_0
+          value: /data/torrents/movies
+        - name: UN_RADARR_0_PROTOCOLS
+          value: torrent
+        - name: UN_RADARR_0_TIMEOUT
+          value: 10s
+        - name: UN_RADARR_0_DELETE_DELAY
+          value: 5m
+        - name: UN_RADARR_0_DELETE_ORIG
+          value: 'false'
+        - name: UN_LIDARR_0_URL
+          value: http://lidarr:8686
+        - name: UN_LIDARR_0_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: LIDARR_API_TOKEN
+              optional: true
+        - name: UN_LIDARR_0_PATHS_0
+          value: /data/torrents/music
+        - name: UN_LIDARR_0_PROTOCOLS
+          value: torrent
+        - name: UN_LIDARR_0_TIMEOUT
+          value: 10s
+        - name: UN_LIDARR_0_DELETE_DELAY
+          value: 5m
+        - name: UN_LIDARR_0_DELETE_ORIG
+          value: 'false'
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        startupProbe:
+          tcpSocket:
+            port: 5656
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 5656
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 5656
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 5
+        volumeMounts:
+        - name: media
+          mountPath: /data
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      volumes:
+      - name: media
+        persistentVolumeClaim:
+          claimName: media
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unpackerr
+  namespace: mediastack
+  labels:
+    app.kubernetes.io/name: unpackerr
+    app.kubernetes.io/part-of: mediastack
+spec:
+  selector:
+    app.kubernetes.io/name: unpackerr
+  ports:
+  - name: metrics
+    port: 5656
+    targetPort: metrics

@@ -1,0 +1,80 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: mediastack-pg
+  namespace: mediastack
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  priorityClassName: mediastack-critical
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: false
+  startDelay: 120
+  stopDelay: 60
+  switchoverDelay: 60
+  failoverDelay: 0
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+    parameters:
+      max_connections: '200'
+      shared_buffers: 512MB
+      effective_cache_size: 1536MB
+      wal_compression: 'on'
+      log_min_duration_statement: '1000'
+  bootstrap:
+    initdb:
+      database: authentik
+      owner: authentik
+      secret:
+        name: pg-authentik
+  managed:
+    roles:
+    - name: grafana
+      ensure: present
+      login: true
+      passwordSecret:
+        name: pg-grafana
+  storage:
+    size: 20Gi
+    storageClass: longhorn-db
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: '2'
+      memory: 2Gi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+  monitoring:
+    enablePodMonitor: true
+  nodeMaintenanceWindow:
+    inProgress: false
+    reusePVC: true
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: grafana
+  namespace: mediastack
+spec:
+  name: grafana
+  owner: grafana
+  cluster:
+    name: mediastack-pg
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mediastack-pg
+  namespace: mediastack
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      cnpg.io/cluster: mediastack-pg

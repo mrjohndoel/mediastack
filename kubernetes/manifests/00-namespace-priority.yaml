@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mediastack
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: mediastack-critical
+value: 1000000
+globalDefault: false
+description: identity, ingress, database
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: mediastack-high
+value: 100000
+globalDefault: false
+description: 'user-facing: media servers, requests'
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: mediastack-standard
+value: 1000
+globalDefault: false
+description: automation and admin tools

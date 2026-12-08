@@ -1,0 +1,27 @@
+# /etc/rancher/k3s/config.yaml on the FIRST control-plane node (embedded etcd, 3 servers).
+# curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=stable sh -s - server
+cluster-init: true
+token: CHANGE_ME_LONG_RANDOM_STRING
+tls-san:
+  - k8s-api.example.internal       # DNS name / VIP in front of the 3 API servers (kube-vip, keepalived or an LB)
+  - 192.168.1.230
+disable:
+  - traefik                        # we install our own, HA, Traefik
+  - servicelb                      # MetalLB replaces it
+write-kubeconfig-mode: "0640"
+secrets-encryption: true
+cluster-cidr: 10.42.0.0/16         # keep in sync with config.yaml podCIDR
+service-cidr: 10.43.0.0/16         # keep in sync with config.yaml serviceCIDR
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 28
+# etcd-s3: true                    # ship etcd snapshots off-cluster
+# etcd-s3-endpoint: s3.example.com
+# etcd-s3-bucket: mediastack-etcd
+# etcd-s3-access-key: ...
+# etcd-s3-secret-key: ...
+# Faster failure detection: mark a node NotReady after 20s (default 40s), and have kubelets report every 5s.
+# (Grace period must stay >= 4x the kubelet update frequency, or healthy nodes will flap.)
+kube-controller-manager-arg:
+  - node-monitor-grace-period=20s
+kubelet-arg:
+  - node-status-update-frequency=5s

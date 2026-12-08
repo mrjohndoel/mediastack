@@ -1,0 +1,8 @@
+# /etc/rancher/k3s/config.yaml on worker nodes.
+# curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=stable sh -s - agent
+server: https://k8s-api.example.internal:6443
+token: CHANGE_ME_LONG_RANDOM_STRING
+kubelet-arg:
+  - node-status-update-frequency=5s
+# node-label:
+#   - mediastack/gpu=true            # on nodes with an iGPU / NVIDIA GPU used for Jellyfin transcoding

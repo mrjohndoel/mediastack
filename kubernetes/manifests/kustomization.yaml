@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- 00-namespace-priority.yaml
+- 10-storage.yaml
+- 20-postgres.yaml
+- 21-valkey.yaml
+- 30-traefik-config.yaml
+- 31-homepage-config.yaml
+- 40-authentik-worker.yaml
+- 40-authentik.yaml
+- 40-bazarr.yaml
+- 40-flaresolverr.yaml
+- 40-homepage.yaml
+- 40-jellyfin.yaml
+- 40-lidarr.yaml
+- 40-prowlarr.yaml
+- 40-qbittorrent.yaml
+- 40-radarr.yaml
+- 40-sabnzbd.yaml
+- 40-seerr.yaml
+- 40-sonarr.yaml
+- 40-unpackerr.yaml
+- 90-networkpolicy.yaml
+- 91-alerts.yaml

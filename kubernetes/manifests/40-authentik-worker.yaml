@@ -1,0 +1,156 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authentik-worker
+  namespace: mediastack
+  labels:
+    app.kubernetes.io/name: authentik-worker
+    app.kubernetes.io/part-of: mediastack
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authentik-worker
+        app.kubernetes.io/part-of: mediastack
+    spec:
+      priorityClassName: mediastack-critical
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - key: node.kubernetes.io/unreachable
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      - key: node.kubernetes.io/not-ready
+        operator: Exists
+        effect: NoExecute
+        tolerationSeconds: 30
+      containers:
+      - name: authentik-worker
+        image: ghcr.io/goauthentik/server:2025.4.1
+        imagePullPolicy: IfNotPresent
+        args:
+        - worker
+        env:
+        - name: TZ
+          value: Europe/Zurich
+        - name: AUTHENTIK_LOG_LEVEL
+          value: info
+        - name: AUTHENTIK_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: AUTHENTIK_SECRET_KEY
+        - name: AUTHENTIK_REDIS__HOST
+          value: valkey
+        - name: AUTHENTIK_POSTGRESQL__HOST
+          value: mediastack-pg-rw.mediastack.svc
+        - name: AUTHENTIK_POSTGRESQL__NAME
+          value: authentik
+        - name: AUTHENTIK_POSTGRESQL__USER
+          value: authentik
+        - name: AUTHENTIK_POSTGRESQL__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: pg-authentik
+              key: password
+        - name: AUTHENTIK_ERROR_REPORTING__ENABLED
+          value: 'false'
+        - name: AUTHENTIK_EMAIL__HOST
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: EMAIL_SERVER_HOST
+              optional: true
+        - name: AUTHENTIK_EMAIL__PORT
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: EMAIL_SERVER_PORT
+              optional: true
+        - name: AUTHENTIK_EMAIL__USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: EMAIL_ADDRESS
+              optional: true
+        - name: AUTHENTIK_EMAIL__PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: EMAIL_PASSWORD
+              optional: true
+        - name: AUTHENTIK_EMAIL__FROM
+          valueFrom:
+            secretKeyRef:
+              name: mediastack-secrets
+              key: EMAIL_SENDER
+              optional: true
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        startupProbe:
+          exec:
+            command: &id001
+            - ak
+            - healthcheck
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          exec:
+            command: *id001
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command: *id001
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 5
+        volumeMounts:
+        - name: media
+          mountPath: /media
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: authentik-worker
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+      volumes:
+      - name: media
+        persistentVolumeClaim:
+          claimName: authentik-media
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: authentik-worker
+  namespace: mediastack
+  labels:
+    app.kubernetes.io/name: authentik-worker
+    app.kubernetes.io/part-of: mediastack
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-worker

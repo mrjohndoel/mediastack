@@ -1,0 +1,27 @@
+# helm install longhorn longhorn/longhorn -n longhorn-system --create-namespace -f longhorn.values.yaml
+# Prereqs on every node: open-iscsi, nfs-common (RWX), and a dedicated disk/partition for /var/lib/longhorn.
+defaultSettings:
+  defaultReplicaCount: 3
+  replicaSoftAntiAffinity: false            # never put two replicas of a volume on one node
+  replicaZoneSoftAntiAffinity: true
+  replicaAutoBalance: best-effort
+  defaultDataLocality: best-effort
+  storageMinimalAvailablePercentage: 15
+  storageOverProvisioningPercentage: 100
+  autoSalvage: true
+  # THE setting that makes failover work: when a node dies, force-delete its pods so the volume is
+  # detached and the pod restarts elsewhere in ~1 min instead of waiting on a manual intervention.
+  nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
+  nodeDrainPolicy: block-for-eviction-if-contains-last-replica
+  # Off-cluster backups (S3 or NFS). Without a backup target, replicas protect against node loss only.
+  backupTarget: ""                          # e.g. s3://mediastack-longhorn@us-east-1/
+  backupTargetCredentialSecret: ""          # secret with AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINTS
+persistence:
+  defaultClass: false                       # we render our own StorageClasses (platform/rendered/20-storage.yaml)
+longhornUI:
+  replicas: 2
+longhornManager:
+  priorityClass: system-cluster-critical
+metrics:
+  serviceMonitor:
+    enabled: true

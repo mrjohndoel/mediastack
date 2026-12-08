@@ -1,0 +1,18 @@
+# helm install cert-manager jetstack/cert-manager -n cert-manager --create-namespace -f cert-manager.values.yaml
+crds:
+  enabled: true
+replicaCount: 2
+podDisruptionBudget: {enabled: true, minAvailable: 1}
+webhook:
+  replicaCount: 2
+  podDisruptionBudget: {enabled: true, minAvailable: 1}
+cainjector:
+  replicaCount: 2
+  podDisruptionBudget: {enabled: true, minAvailable: 1}
+# Cloudflare DNS-01 needs to look up TXT records through public resolvers, not the cluster's.
+extraArgs:
+  - --dns01-recursive-nameservers-only
+  - --dns01-recursive-nameservers=1.1.1.1:53,1.0.0.1:53
+prometheus:
+  servicemonitor:
+    enabled: true

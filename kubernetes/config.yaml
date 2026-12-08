@@ -1,0 +1,72 @@
+# MediaStack on Kubernetes - single source of truth.
+# Edit this file, then run:  make render   (or: python3 tools/gen.py)
+# Output goes to kubernetes/manifests/ and kubernetes/platform/rendered/.
+
+domain: example.com                 # apps are served at <app>.<domain>
+timezone: Europe/Zurich
+puid: 1000
+pgid: 1000
+umask: "0002"
+acmeEmail: email@example.com
+
+# Cluster networking
+loadBalancerIP: 192.168.1.240       # MetalLB VIP that your router forwards 80/443 to
+metallbPool: 192.168.1.240-192.168.1.245
+podCIDR: 10.42.0.0/16               # k3s default; used by the VPN pod firewall
+serviceCIDR: 10.43.0.0/16           # k3s default
+
+# Storage
+storage:
+  configClass: longhorn-ha          # RWO, 3 replicas - app /config volumes
+  rwxClass: longhorn-ha-rwx         # RWX, small shared volumes (authentik media)
+  dbClass: longhorn-db              # 1 replica, node-local - Postgres replicates itself
+  media:                            # big shared library, must be RWX and itself HA
+    type: nfs                       # nfs | existingClaim
+    server: nas.example.internal    # use an HA NFS/CephFS/GlusterFS endpoint, not a single NAS if you can
+    path: /export/media
+    size: 20Ti
+    existingClaim: ""               # set when type: existingClaim (e.g. a CephFS PVC)
+
+# Postgres (CloudNativePG)
+postgres:
+  instances: 3
+  storage: 20Gi
+  backup:
+    enabled: false                  # needs S3-compatible bucket + secret pg-backup-s3
+    destinationPath: s3://mediastack-pg-backups/
+    endpointURL: https://s3.example.com
+
+# VPN for qBittorrent (gluetun sidecar)
+vpn:
+  provider: "VPN provider name"
+  type: openvpn                     # openvpn | wireguard
+  regions: Europe
+
+# Transcoding: none | intel | nvidia. Label >=2 nodes: kubectl label node X mediastack/gpu=true
+jellyfinGpu: none
+
+# Image tags. :latest mirrors the compose files; PIN THESE before production
+# (e.g. via Renovate) so a node reschedule never pulls a different version.
+imagePullPolicy: IfNotPresent
+images: {}                          # override example:  sonarr: lscr.io/linuxserver/sonarr:4.0.15
+
+# Which apps to deploy
+apps:
+  authentik: true
+  jellyfin: true
+  seerr: true
+  sonarr: true
+  radarr: true
+  lidarr: true
+  prowlarr: true
+  bazarr: true
+  qbittorrent: true
+  sabnzbd: true
+  flaresolverr: true
+  unpackerr: true
+  homepage: true
+  plex: false
+  readarr: false
+  whisparr: false
+  mylar: false
+  tdarr: false

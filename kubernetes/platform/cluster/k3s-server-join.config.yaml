@@ -1,0 +1,19 @@
+# /etc/rancher/k3s/config.yaml on control-plane nodes 2 and 3 (same flags as the first, minus cluster-init).
+server: https://k8s-api.example.internal:6443
+token: CHANGE_ME_LONG_RANDOM_STRING
+tls-san:
+  - k8s-api.example.internal
+  - 192.168.1.230
+disable:
+  - traefik
+  - servicelb
+write-kubeconfig-mode: "0640"
+secrets-encryption: true
+cluster-cidr: 10.42.0.0/16
+service-cidr: 10.43.0.0/16
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 28
+kube-controller-manager-arg:
+  - node-monitor-grace-period=20s
+kubelet-arg:
+  - node-status-update-frequency=5s

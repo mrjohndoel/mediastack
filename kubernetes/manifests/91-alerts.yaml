@@ -1,0 +1,66 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: mediastack-ha
+  namespace: mediastack
+spec:
+  groups:
+  - name: mediastack.availability
+    rules:
+    - alert: MediaStackAppDown
+      expr: kube_deployment_status_replicas_available{namespace="mediastack"} == 0
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: '{{ $labels.deployment }} has no available replicas'
+    - alert: MediaStackPodCrashLooping
+      expr: increase(kube_pod_container_status_restarts_total{namespace="mediastack"}[15m]) > 3
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: '{{ $labels.pod }} is restarting repeatedly'
+    - alert: MediaStackVolumeNearlyFull
+      expr: kubelet_volume_stats_available_bytes{namespace="mediastack"} / kubelet_volume_stats_capacity_bytes{namespace="mediastack"}
+        < 0.15
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: PVC {{ $labels.persistentvolumeclaim }} is over 85% full
+    - alert: PostgresReplicaMissing
+      expr: count(cnpg_collector_up{namespace="mediastack"} == 1) < 3
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: 'Postgres has fewer healthy instances than configured: failover capacity is reduced'
+    - alert: PostgresReplicationLag
+      expr: max(cnpg_pg_replication_lag{namespace="mediastack"}) > 30
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Postgres replica is more than 30s behind
+    - alert: LonghornVolumeDegraded
+      expr: longhorn_volume_robustness >= 2
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Longhorn volume {{ $labels.volume }} has lost a replica (2=degraded, 3=faulted)
+    - alert: CertificateExpiringSoon
+      expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 24 * 3600
+      for: 1h
+      labels:
+        severity: warning
+      annotations:
+        summary: Certificate {{ $labels.name }} expires in under 14 days
+    - alert: TraefikHigh5xxRate
+      expr: sum(rate(traefik_service_requests_total{code=~"5.."}[5m])) / sum(rate(traefik_service_requests_total[5m])) > 0.05
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: More than 5% of proxied requests are failing

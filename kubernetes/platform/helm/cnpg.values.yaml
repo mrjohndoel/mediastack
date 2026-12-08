@@ -1,0 +1,5 @@
+# helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace -f cnpg.values.yaml
+replicaCount: 2                              # leader-elected; a second operator makes operator upgrades/failures a non-event
+priorityClassName: system-cluster-critical
+monitoring:
+  podMonitorEnabled: false                   # per-cluster PodMonitor is enabled on the Cluster itself

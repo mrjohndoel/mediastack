@@ -1,0 +1,67 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-ha
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: '3'
+  staleReplicaTimeout: '30'
+  dataLocality: best-effort
+  fsType: ext4
+  recurringJobSelector: '[{"name":"snapshot-daily","isGroup":false},{"name":"backup-weekly","isGroup":false}]'
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-ha-rwx
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: '3'
+  staleReplicaTimeout: '30'
+  nfsOptions: vers=4.1,noresvport,softerr,timeo=600,retrans=5
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-db
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: '1'
+  dataLocality: strict-local
+  fsType: ext4
+  staleReplicaTimeout: '30'
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: snapshot-daily
+  namespace: longhorn-system
+spec:
+  cron: 0 3 * * *
+  task: snapshot
+  retain: 7
+  concurrency: 2
+  groups: []
+  labels: {}
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: backup-weekly
+  namespace: longhorn-system
+spec:
+  cron: 0 4 * * 0
+  task: backup
+  retain: 4
+  concurrency: 1
+  groups: []
+  labels: {}

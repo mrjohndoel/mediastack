@@ -1,0 +1,68 @@
+# helm install traefik traefik/traefik -n traefik -f traefik.values.yaml
+# Requires the namespace and the 'mediastack-critical' PriorityClass from manifests/00-* and platform/rendered/00-*.
+deployment:
+  replicas: 3
+  # Spread across nodes and let an unreachable node's pod be replaced fast
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+priorityClassName: mediastack-critical
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: traefik
+tolerations:
+  - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+  - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "2", memory: 1Gi}
+service:
+  type: LoadBalancer
+  # the VIP (metallb.io/loadBalancerIPs) is injected by install.sh from config.yaml: loadBalancerIP
+  spec:
+    externalTrafficPolicy: Local                   # preserve client IPs; MetalLB only advertises from nodes with a ready pod
+ports:
+  web:
+    port: 8000
+    exposedPort: 80
+  websecure:
+    port: 8443
+    exposedPort: 443
+    http:
+      tls:
+        enabled: true
+providers:
+  kubernetesCRD:
+    enabled: true
+    allowCrossNamespace: false
+  kubernetesIngress:
+    enabled: true
+    ingressClass: traefik
+additionalArguments:
+  - --entryPoints.web.http.redirections.entryPoint.to=websecure
+  - --entryPoints.web.http.redirections.entryPoint.scheme=https
+  - --entryPoints.web.http.redirections.entryPoint.permanent=true
+  - --global.sendAnonymousUsage=false
+logs:
+  general: {level: INFO}
+  access: {enabled: true, format: json}
+ingressRoute:
+  dashboard:
+    enabled: false
+metrics:
+  prometheus:
+    service: {enabled: true}
+    serviceMonitor: {enabled: true}
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}

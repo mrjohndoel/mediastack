@@ -1,0 +1,10 @@
+# helm install metallb metallb/metallb -n metallb-system --create-namespace -f metallb.values.yaml
+controller:
+  priorityClassName: system-cluster-critical
+speaker:
+  priorityClassName: system-cluster-critical
+prometheus:
+  serviceAccount: metallb-controller
+  namespace: metallb-system
+  podMonitor:
+    enabled: false

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-config
+  namespace: mediastack
+data:
+  services.yaml: "- Media:\n  - Jellyfin:\n      href: https://jellyfin.example.com\n      description: Watch\n  - Seerr:\n\
+    \      href: https://seerr.example.com\n      description: Request movies and shows\n- Library managers:\n  - Sonarr:\n\
+    \      href: https://sonarr.example.com\n      description: TV\n  - Radarr:\n      href: https://radarr.example.com\n\
+    \      description: Movies\n  - Lidarr:\n      href: https://lidarr.example.com\n      description: Music\n  - Bazarr:\n\
+    \      href: https://bazarr.example.com\n      description: Subtitles\n  - Prowlarr:\n      href: https://prowlarr.example.com\n\
+    \      description: Indexers\n- Downloads:\n  - qBittorrent:\n      href: https://qbittorrent.example.com\n      description:\
+    \ Torrents (via VPN)\n  - SABnzbd:\n      href: https://sabnzbd.example.com\n      description: Usenet\n- Admin:\n  -\
+    \ Authentik:\n      href: https://auth.example.com\n      description: Identity / SSO\n"
+  settings.yaml: 'color: slate
+
+    theme: dark
+
+    title: MediaStack
+
+    '
+  bookmarks.yaml: '[]
+
+    '
+  widgets.yaml: '[]
+
+    '
+  docker.yaml: '{}
+
+    '
+  kubernetes.yaml: '{}
+
+    '
